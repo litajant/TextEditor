@@ -1,0 +1,19 @@
+# Gradle
+.gradle/
+build/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# Frontend (na później)
+node_modules/
+dist/
+
+# System
+.DS_Store
+Thumbs.db
+
+# Sekrety
+.env
