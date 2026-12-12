@@ -1,0 +1,85 @@
+package io.github.litajant.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class RgaDocument {
+
+    private final String siteId;
+    private long clock = 0;
+    private final List<Node> nodes = new ArrayList<>();
+
+    private static final class Node {
+        final CharId id;
+        final char value;
+        boolean deleted;
+
+        Node(CharId id, char value) {
+            this.id = id;
+            this.value = value;
+        }
+    }
+
+    public RgaDocument(String siteId) {
+        this.siteId = siteId;
+        Node root = new Node(CharId.ROOT, '\0');
+        nodes.add(root);
+    }
+
+    public void applyRemote(Operation op) {
+        switch (op) {
+            case Operation.Insert insert -> applyInsert(insert);
+            case Operation.Delete delete -> {}
+        }
+    }
+
+    private void applyInsert(Operation.Insert op) {
+        if (contains(op.id()))
+            return;
+
+        int parentIndex = indexOf(op.after());
+        int position = parentIndex + 1;
+
+        while (position < nodes.size()) {
+            Node node = nodes.get(position);
+            if (node.id.compareTo(op.id()) <= 0)
+                break;
+            position++;
+        }
+
+        Node newNode = new Node(op.id(), op.value());
+        nodes.add(position, newNode);
+
+        clock = Math.max(clock, op.id().counter());
+    }
+
+    private int indexOf(CharId id) {
+        int index = findIndex(id);
+        if (index >= 0)
+            return index;
+        else
+            throw new IllegalArgumentException("No such id " + id);
+    }
+
+    private boolean contains(CharId id) {
+        return findIndex(id) >= 0;
+    }
+
+    private int findIndex(CharId id) {
+        for (int i = 0; i < nodes.size(); i++) {
+            if (nodes.get(i).id.equals(id))
+                return i;
+        }
+        return -1;
+    }
+
+    public String getText() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i < nodes.size(); i++) {
+            Node node = nodes.get(i);
+            if (!node.deleted)
+                sb.append(node.value);
+        }
+        return sb.toString();
+    }
+}
