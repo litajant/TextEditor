@@ -29,8 +29,13 @@ public class RgaDocument {
     public void applyRemote(Operation op) {
         switch (op) {
             case Operation.Insert insert -> applyInsert(insert);
-            case Operation.Delete delete -> {}
+            case Operation.Delete delete -> applyDelete(delete);
         }
+    }
+
+    private void applyDelete(Operation.Delete op) {
+        Node toDelete = nodes.get(indexOf(op.target()));
+        toDelete.deleted = true;
     }
 
     private void applyInsert(Operation.Insert op) {
@@ -71,6 +76,45 @@ public class RgaDocument {
                 return i;
         }
         return -1;
+    }
+
+    public Operation.Insert insertLocal(int index, char value) {
+        CharId parent;
+        if (index == 0)
+            parent = CharId.ROOT;
+        else
+            parent = nodes.get(listIndexOfVisible(index-1)).id;
+
+        CharId newCharId = new CharId(++clock, siteId);
+        Operation.Insert op = new Operation.Insert(newCharId, parent, value);
+
+        applyInsert(op);
+
+        return op;
+    }
+
+    public Operation.Delete deleteLocal(int index) {
+        Node node = nodes.get(listIndexOfVisible(index));
+        Operation.Delete op = new Operation.Delete(node.id);
+
+        applyDelete(op);
+
+        return op;
+    }
+
+    private int listIndexOfVisible(int visibleIndex) {
+        int currentIndex = 0;
+        for (int i = 1; i < nodes.size(); i++) {
+            Node node = nodes.get(i);
+            if (node.deleted)
+                continue;
+
+            if (currentIndex == visibleIndex)
+                return i;
+
+            currentIndex++;
+        }
+        throw new IndexOutOfBoundsException("No such index " + visibleIndex);
     }
 
     public String getText() {
