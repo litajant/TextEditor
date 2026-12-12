@@ -1,6 +1,7 @@
 package io.github.litajant.core;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 public class RgaDocument {
@@ -8,6 +9,8 @@ public class RgaDocument {
     private final String siteId;
     private long clock = 0;
     private final List<Node> nodes = new ArrayList<>();
+
+    private final List<Operation> pending = new ArrayList<>();
 
     private static final class Node {
         final CharId id;
@@ -26,16 +29,21 @@ public class RgaDocument {
         nodes.add(root);
     }
 
-    public void applyRemote(Operation op) {
+    private void apply(Operation op) {
         switch (op) {
             case Operation.Insert insert -> applyInsert(insert);
             case Operation.Delete delete -> applyDelete(delete);
         }
     }
 
-    private void applyDelete(Operation.Delete op) {
-        Node toDelete = nodes.get(indexOf(op.target()));
-        toDelete.deleted = true;
+    public void applyRemote(Operation op) {
+        if (canApply(op)) {
+            apply(op);
+            applyPending();
+        }
+        else {
+            pending.add(op);
+        }
     }
 
     private void applyInsert(Operation.Insert op) {
@@ -58,24 +66,9 @@ public class RgaDocument {
         clock = Math.max(clock, op.id().counter());
     }
 
-    private int indexOf(CharId id) {
-        int index = findIndex(id);
-        if (index >= 0)
-            return index;
-        else
-            throw new IllegalArgumentException("No such id " + id);
-    }
-
-    private boolean contains(CharId id) {
-        return findIndex(id) >= 0;
-    }
-
-    private int findIndex(CharId id) {
-        for (int i = 0; i < nodes.size(); i++) {
-            if (nodes.get(i).id.equals(id))
-                return i;
-        }
-        return -1;
+    private void applyDelete(Operation.Delete op) {
+        Node toDelete = nodes.get(indexOf(op.target()));
+        toDelete.deleted = true;
     }
 
     public Operation.Insert insertLocal(int index, char value) {
@@ -100,6 +93,53 @@ public class RgaDocument {
         applyDelete(op);
 
         return op;
+    }
+
+    int pendingCount() {
+        return pending.size();
+    }
+
+    private boolean canApply(Operation op) {
+        return switch (op) {
+            case Operation.Insert insert -> contains(insert.after());
+            case Operation.Delete delete -> contains(delete.target());
+        };
+    }
+
+    private void applyPending() {
+        boolean applied;
+        do {
+            applied = false;
+            Iterator<Operation> it = pending.iterator();
+            while (it.hasNext()) {
+                Operation op = it.next();
+                if (canApply(op)) {
+                    it.remove();
+                    apply(op);
+                    applied = true;
+                }
+            }
+        } while (applied);
+    }
+
+    private int indexOf(CharId id) {
+        int index = findIndex(id);
+        if (index >= 0)
+            return index;
+        else
+            throw new IllegalArgumentException("No such id " + id);
+    }
+
+    private boolean contains(CharId id) {
+        return findIndex(id) >= 0;
+    }
+
+    private int findIndex(CharId id) {
+        for (int i = 0; i < nodes.size(); i++) {
+            if (nodes.get(i).id.equals(id))
+                return i;
+        }
+        return -1;
     }
 
     private int listIndexOfVisible(int visibleIndex) {
