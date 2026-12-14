@@ -3,6 +3,7 @@ package io.github.litajant.server.ws;
 import io.github.litajant.server.document.DocumentRegistry;
 import io.github.litajant.server.document.DocumentRoom;
 import io.github.litajant.server.protocol.ClientMessage;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -46,8 +47,8 @@ public class DocumentWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
-        String siteId = siteIdOf(session);
-        DocumentRoom room = roomOf(session);
+        String siteId = Objects.requireNonNull(siteIdOf(session));
+        DocumentRoom room = Objects.requireNonNull(roomOf(session));
         try {
             ClientMessage clientMessage = mapper.readValue(message.getPayload(), ClientMessage.class);
             switch (clientMessage) {
@@ -73,11 +74,11 @@ public class DocumentWebSocketHandler extends TextWebSocketHandler {
         return path.substring(path.lastIndexOf('/') + 1);
     }
 
-    private static String siteIdOf(WebSocketSession session) {
+    private static @Nullable String siteIdOf(WebSocketSession session) {
         return (String) session.getAttributes().get(SITE_ID);
     }
 
-    private static DocumentRoom roomOf(WebSocketSession session) {
+    private static @Nullable DocumentRoom roomOf(WebSocketSession session) {
         return (DocumentRoom) session.getAttributes().get(ROOM);
     }
 
